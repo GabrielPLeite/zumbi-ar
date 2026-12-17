@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Zumbi AR - teste</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0d0b;--ink:#ece6da;--blood:#c3161c;--rot:#7fa046}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+#intro{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px 22px;max-width:560px;margin:auto}
+h1{font:400 52px/1.05 Creepster,Impact,sans-serif;color:var(--blood);margin:0;letter-spacing:1px}
+p{margin:0}
+ol{margin:0;padding-left:22px}
+button{font:600 17px Inter,sans-serif;min-height:52px;padding:0 22px;border-radius:12px;border:0;cursor:pointer}
+.main{background:var(--blood);color:#fff}
+.sec{background:#2a2722;color:var(--ink)}
+button:disabled{opacity:.45}
+button:focus-visible{outline:3px solid var(--rot);outline-offset:2px}
+#status{font-size:14px;color:#b8b0a2}
+#overlay{position:fixed;inset:0;display:none;pointer-events:none}
+#hud{position:absolute;left:0;right:0;bottom:0;padding:16px 16px 28px;display:flex;flex-direction:column;gap:10px;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+#msg{font-weight:600;text-align:center;text-shadow:0 1px 3px #000}
+#hud .row{display:flex;gap:10px;pointer-events:auto}
+#count{position:absolute;top:16px;left:16px;font:400 26px Creepster,sans-serif;color:var(--rot);text-shadow:0 1px 3px #000}
+</style>
+</head>
+<body>
+<div id="intro">
+  <h1>Zumbi AR</h1>
+  <p>Teste do passo 1: ver um zumbi no chão da sua casa e ouvir onde ele está pelo fone.</p>
+  <ol>
+    <li>Coloque o fone de ouvido.</li>
+    <li>Toque em <b>Testar som 3D</b>: o gemido deve dar uma volta em torno da sua cabeça.</li>
+    <li>Toque em <b>Entrar em AR</b>, aponte a câmera para o chão e mova o celular devagar.</li>
+    <li>Quando aparecer o círculo vermelho no chão, toque na tela para colocar um zumbi.</li>
+  </ol>
+  <button id="soundBtn" class="sec">Testar som 3D</button>
+  <button id="arBtn" class="main" disabled>Verificando o celular…</button>
+  <p id="status"></p>
+</div>
+
+<div id="overlay">
+  <div id="count"></div>
+  <div id="hud">
+    <div id="msg">Aponte para o chão e mova o celular devagar</div>
+    <div class="row">
+      <button id="clearBtn" class="sec">Remover zumbis</button>
+      <button id="exitBtn" class="main">Sair</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const statusEl = $('status'), arBtn = $('arBtn'), msg = $('msg'), overlay = $('overlay'), countEl = $('count');
+const MAX = 5;
+
+// ---------- áudio ----------
+let actx = null, groanBuffers = [];
+async function ensureAudio() {
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    THREE.AudioContext.setContext(actx);
+    groanBuffers = await Promise.all([92, 74, 110].map(makeGroanLoop));
+  }
+  if (actx.state !== 'running') await actx.resume();
+}
+
+// Gera um gemido de zumbi sintetizado (não precisa de arquivo de som)
+async function makeGroanLoop(f0) {
+  const sr = 44100, len = 8;
+  const oc = new OfflineAudioContext(1, sr * len, sr);
+  const noiseBuf = oc.createBuffer(1, sr * len, sr);
+  const nd = noiseBuf.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+  const groan = (t, dur, f) => {
+    const out = oc.createGain();
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(0.9, t + 0.35);
+    out.gain.setValueAtTime(0.9, t + dur * 0.6);
+    out.gain.linearRampToValueAtTime(0, t + dur);
+    out.connect(oc.destination);
+
+    const osc = oc.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f, t);
+    osc.frequency.linearRampToValueAtTime(f * 1.15, t + dur * 0.3);
+    osc.frequency.linearRampToValueAtTime(f * 0.68, t + dur);
+    const lfo = oc.createOscillator(), lg = oc.createGain();
+    lfo.frequency.value = 6.5; lg.gain.value = f * 0.04;
+    lfo.connect(lg).connect(osc.frequency);
+
+    [[480, 4, 1], [850, 6, 0.6], [2400, 8, 0.15]].forEach(([fr, q, g]) => {
+      const bp = oc.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(fr, t);
+      bp.frequency.linearRampToValueAtTime(fr * 0.8, t + dur);
+      bp.Q.value = q;
+      const gg = oc.createGain(); gg.gain.value = g * 1.6;
+      osc.connect(bp).connect(gg).connect(out);
+    });
+    const ns = oc.createBufferSource(); ns.buffer = noiseBuf;
+    const nb = oc.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = 700; nb.Q.value = 1.2;
+    const ng = oc.createGain(); ng.gain.value = 0.25;
+    ns.connect(nb).connect(ng).connect(out);
+
+    [osc, lfo].forEach(o => { o.start(t); o.stop(t + dur); });
+    ns.start(t, Math.random() * 3, dur);
+  };
+  groan(0.3, 1.9, f0);
+  groan(3.6, 2.6, f0 * 0.9);
+  groan(6.6, 0.9, f0 * 1.2);
+  return oc.startRendering();
+}
+
+// Teste de som sem AR: o gemido gira em volta da cabeça
+let testing = false;
+$('soundBtn').addEventListener('click', async () => {
+  if (testing) return;
+  testing = true;
+  await ensureAudio();
+  const src = actx.createBufferSource(); src.buffer = groanBuffers[0]; src.loop = true;
+  const p = actx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1;
+  src.connect(p).connect(actx.destination);
+  const l = actx.listener;
+  if (l.positionX) { l.positionX.value = 0; l.positionY.value = 0; l.positionZ.value = 0; }
+  src.start();
+  const t0 = performance.now(), dur = 8000;
+  $('soundBtn').textContent = 'Ouça: o som está girando…';
+  (function spin() {
+    const k = (performance.now() - t0) / dur, a = k * Math.PI * 2;
+    const x = Math.sin(a) * 2, z = -Math.cos(a) * 2;
+    if (p.positionX) { p.positionX.value = x; p.positionZ.value = z; } else p.setPosition(x, 0, z);
+    if (k < 1) requestAnimationFrame(spin);
+    else { src.stop(); testing = false; $('soundBtn').textContent = 'Testar som 3D de novo'; }
+  })();
+});
+
+// ---------- cena ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.domElement.style.display = 'none';
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 50);
+scene.add(new THREE.HemisphereLight(0xd8e0ff, 0x3a2a1a, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(1, 3, 1); scene.add(sun);
+
+let listener = null;
+
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.12, 0.16, 32).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xc3161c })
+);
+reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+
+// Zumbi feito de blocos (sem arquivos externos)
+function makeZombie() {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: 0x7fa046, roughness: .9 });
+  const shirt = new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 1 });
+  const pants = new THREE.MeshStandardMaterial({ color: 0x2e3a4a, roughness: 1 });
+  const blood = new THREE.MeshStandardMaterial({ color: 0x6e0b0b, roughness: .6 });
+  const eye = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+  const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
+
+  const legL = new THREE.Group(); legL.position.set(-0.1, 0.85, 0); legL.add(box(.14, .85, .16, pants, 0, -.42, 0)); g.add(legL);
+  const legR = new THREE.Group(); legR.position.set(0.1, 0.85, 0); legR.add(box(.14, .85, .16, pants, 0, -.42, 0)); g.add(legR);
+  const body = new THREE.Group(); body.position.y = 0.85; g.add(body);
+  body.add(box(.42, .58, .22, shirt, 0, .3, 0));
+  body.add(box(.16, .12, .02, blood, .08, .38, .12));
+  const head = new THREE.Group(); head.position.set(0, .7, 0.03); body.add(head);
+  head.add(box(.26, .28, .26, skin, 0, .1, 0));
+  head.add(box(.05, .04, .02, eye, -.06, .13, .135));
+  head.add(box(.05, .04, .02, eye, .06, .13, .135));
+  head.add(box(.12, .03, .02, blood, 0, .02, .135));
+  const arm = x => { const a = new THREE.Group(); a.position.set(x, .54, 0); a.add(box(.11, .11, .55, skin, 0, 0, .26)); a.add(box(.12, .12, .2, shirt, 0, 0, .06)); body.add(a); return a; };
+  const armL = arm(-.27), armR = arm(.27);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.32, 24).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false }));
+  shadow.position.y = .005; g.add(shadow);
+  g.userData = { body, head, armL, armR, legL, legR, phase: Math.random() * 10 };
+  return g;
+}
+
+const zombies = [];
+function placeZombie() {
+  if (!reticle.visible || zombies.length >= MAX) return;
+  const z = makeZombie();
+  reticle.matrix.decompose(z.position, new THREE.Quaternion(), new THREE.Vector3());
+  scene.add(z);
+  if (listener) {
+    const s = new THREE.PositionalAudio(listener);
+    s.panner.panningModel = 'HRTF';
+    s.setBuffer(groanBuffers[zombies.length % groanBuffers.length]);
+    s.setLoop(true); s.setRefDistance(0.8); s.setRolloffFactor(1.4); s.setDistanceModel('inverse');
+    s.setPlaybackRate(0.9 + Math.random() * 0.2);
+    s.position.y = 1.6;
+    z.add(s);
+    s.play(Math.random() * 2);
+  }
+  zombies.push(z);
+  updateCount();
+}
+function clearZombies() {
+  zombies.forEach(z => { z.children.forEach(c => c.isAudio && c.isPlaying && c.stop()); scene.remove(z); });
+  zombies.length = 0; updateCount();
+}
+function updateCount() {
+  countEl.textContent = zombies.length ? `Zumbis: ${zombies.length}/${MAX}` : '';
+  if (reticle.visible) msg.textContent = zombies.length >= MAX ? 'Limite de zumbis. Remova para colocar outros.' : 'Toque na tela para colocar um zumbi';
+}
+
+// ---------- sessão AR ----------
+let hitSource = null, session = null;
+async function startAR() {
+  await ensureAudio();
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test'],
+      optionalFeatures: ['dom-overlay', 'local-floor'],
+      domOverlay: { root: overlay }
+    });
+  } catch (e) { statusEl.textContent = 'Não consegui abrir a AR: ' + e.message; return; }
+  overlay.style.display = 'block';
+  renderer.domElement.style.display = 'block';
+  if (!listener) { listener = new THREE.AudioListener(); camera.add(listener); scene.add(camera); }
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer = await session.requestReferenceSpace('viewer');
+  hitSource = await session.requestHitTestSource({ space: viewer });
+  session.addEventListener('select', placeZombie);
+  session.addEventListener('end', () => {
+    hitSource = null; session = null; reticle.visible = false;
+    clearZombies();
+    overlay.style.display = 'none'; renderer.domElement.style.display = 'none';
+  });
+}
+// Toques nos botões não devem colocar zumbi
+document.querySelectorAll('#hud button').forEach(b => b.addEventListener('beforexrselect', e => e.preventDefault()));
+$('clearBtn').addEventListener('click', clearZombies);
+$('exitBtn').addEventListener('click', () => session && session.end());
+arBtn.addEventListener('click', startAR);
+
+const tmpV = new THREE.Vector3(), camPos = new THREE.Vector3();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop((t, frame) => {
+  const dt = clock.getDelta(), time = clock.elapsedTime;
+  if (frame && hitSource) {
+    const hits = frame.getHitTestResults(hitSource);
+    const was = reticle.visible;
+    if (hits.length) {
+      const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
+      reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
+    } else reticle.visible = false;
+    if (was !== reticle.visible) {
+      if (reticle.visible) updateCount(); else msg.textContent = 'Aponte para o chão e mova o celular devagar';
+    }
+  }
+  renderer.xr.getCamera().getWorldPosition(camPos);
+  for (const z of zombies) {
+    const u = z.userData, p = time * 1.3 + u.phase;
+    // vira devagar para olhar para você
+    tmpV.set(camPos.x, z.position.y, camPos.z);
+    const target = Math.atan2(tmpV.x - z.position.x, tmpV.z - z.position.z);
+    let d = target - z.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+    z.rotation.y += d * Math.min(1, dt * 1.5);
+    u.body.rotation.z = Math.sin(p) * 0.08;
+    u.body.rotation.x = 0.12 + Math.sin(p * 0.7) * 0.05;
+    u.head.rotation.z = Math.sin(p * 0.9 + 1) * 0.25;
+    u.armL.rotation.x = Math.sin(p * 1.1) * 0.15 - 0.05;
+    u.armR.rotation.x = Math.sin(p * 1.1 + 2) * 0.15 - 0.05;
+  }
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- verificar suporte ----------
+(async () => {
+  if (!window.isSecureContext) { arBtn.textContent = 'AR indisponível'; statusEl.textContent = 'A página precisa ser aberta por um link https.'; return; }
+  const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+  if (ok) { arBtn.disabled = false; arBtn.textContent = 'Entrar em AR'; }
+  else { arBtn.textContent = 'AR indisponível aqui'; statusEl.textContent = 'Abra este link no Chrome do seu Galaxy S25 (o Google Play Services for AR precisa estar instalado). No PC só o teste de som funciona.'; }
+})();
+</script>
+</body>
+</html>
