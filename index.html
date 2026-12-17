@@ -30,7 +30,7 @@ button:focus-visible{outline:3px solid var(--rot);outline-offset:2px}
 <body>
 <div id="intro">
   <h1>Zumbi AR</h1>
-  <p>Teste do passo 1: ver um zumbi no chão da sua casa e ouvir onde ele está pelo fone.</p>
+  <p>Teste do passo 1 (versão 2): ver um zumbi no chão da sua casa e ouvir onde ele está pelo fone. Abra direto no app do Chrome, não dentro de outro app.</p>
   <ol>
     <li>Coloque o fone de ouvido.</li>
     <li>Toque em <b>Testar som 3D</b>: o gemido deve dar uma volta em torno da sua cabeça.</li>
@@ -223,29 +223,39 @@ function updateCount() {
 }
 
 // ---------- sessão AR ----------
-let hitSource = null, session = null;
+let hitSource = null, session = null, starting = false;
+function onSessionEnd() {
+  hitSource = null; session = null; reticle.visible = false;
+  clearZombies();
+  overlay.style.display = 'none'; renderer.domElement.style.display = 'none';
+  arBtn.disabled = false; arBtn.textContent = 'Entrar em AR';
+}
 async function startAR() {
-  await ensureAudio();
+  if (starting || session) return; // evita abrir duas sessões com toque duplo
+  starting = true; arBtn.disabled = true; arBtn.textContent = 'Abrindo a câmera…'; statusEl.textContent = '';
+  let s = null;
   try {
-    session = await navigator.xr.requestSession('immersive-ar', {
+    await ensureAudio();
+    s = await navigator.xr.requestSession('immersive-ar', {
       requiredFeatures: ['hit-test'],
       optionalFeatures: ['dom-overlay', 'local-floor'],
       domOverlay: { root: overlay }
     });
-  } catch (e) { statusEl.textContent = 'Não consegui abrir a AR: ' + e.message; return; }
-  overlay.style.display = 'block';
-  renderer.domElement.style.display = 'block';
-  if (!listener) { listener = new THREE.AudioListener(); camera.add(listener); scene.add(camera); }
-  renderer.xr.setReferenceSpaceType('local');
-  await renderer.xr.setSession(session);
-  const viewer = await session.requestReferenceSpace('viewer');
-  hitSource = await session.requestHitTestSource({ space: viewer });
-  session.addEventListener('select', placeZombie);
-  session.addEventListener('end', () => {
-    hitSource = null; session = null; reticle.visible = false;
-    clearZombies();
-    overlay.style.display = 'none'; renderer.domElement.style.display = 'none';
-  });
+    session = s;
+    s.addEventListener('end', onSessionEnd);
+    overlay.style.display = 'block';
+    renderer.domElement.style.display = 'block';
+    if (!listener) { listener = new THREE.AudioListener(); camera.add(listener); scene.add(camera); }
+    renderer.xr.setReferenceSpaceType('local');
+    await renderer.xr.setSession(s);
+    const viewer = await s.requestReferenceSpace('viewer');
+    hitSource = await s.requestHitTestSource({ space: viewer });
+    s.addEventListener('select', placeZombie);
+  } catch (e) {
+    statusEl.textContent = 'Não consegui abrir a AR: ' + e.message;
+    if (s) { try { await s.end(); } catch (_) {} }
+    onSessionEnd();
+  } finally { starting = false; }
 }
 // Toques nos botões não devem colocar zumbi
 document.querySelectorAll('#hud button').forEach(b => b.addEventListener('beforexrselect', e => e.preventDefault()));
