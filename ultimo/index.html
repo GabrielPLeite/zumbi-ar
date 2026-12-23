@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070707">
+<title>Último de Pé</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="cena"></canvas>
+<div id="zona"></div>
+<div id="dor"></div>
+<div id="sombra"></div>
+
+<div id="espelho" hidden>
+  <video id="video" playsinline muted></video>
+  <canvas id="esqueleto"></canvas>
+  <div id="orientacao" role="status"><strong></strong><span></span></div>
+  <div class="barra" id="firme"><i></i></div>
+</div>
+
+<div id="hud" hidden>
+  <div id="inimigo">
+    <span></span>
+    <div class="barra"><i></i></div>
+  </div>
+  <div id="seta" aria-hidden="true"></div>
+  <div id="palavra" role="status"><strong></strong><span></span></div>
+  <div class="barra" id="vida" role="img" aria-label="Sua vida"><i></i></div>
+</div>
+
+<main id="inicio" class="painel">
+  <h1>Último<br>de Pé</h1>
+  <p class="historia">Você acordou no fundo do poço. Três homens guardam a saída. Nenhum deles vai abrir a porta.</p>
+  <button id="comecar" class="principal" type="button">Entrar</button>
+  <p id="estado" role="status">Apoie o celular em pé, na altura do peito, e ponha o som alto ou o fone. A imagem da câmera não sai do celular.</p>
+</main>
+
+<section id="escolha" hidden>
+  <p>Incline para o lado da sua escolha e segure</p>
+  <div id="opcoes">
+    <button type="button"><i></i><strong></strong><span></span></button>
+    <button type="button"><i></i><strong></strong><span></span></button>
+  </div>
+</section>
+
+<section id="fim" class="painel" hidden>
+  <h1></h1>
+  <dl></dl>
+  <p class="historia"></p>
+  <div class="barra" id="denovo"><i></i></div>
+</section>
+
+<section id="pausa" class="painel" hidden>
+  <h1>Pausa</h1>
+  <p class="historia"></p>
+  <button id="continuar" class="principal" type="button">Continuar</button>
+</section>
+<pre id="diag" hidden></pre>
+
+<script type="module" src="jogo.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+/* Tudo aqui é lido a dois metros da tela: poucas palavras, muito grandes. */
+:root{--breu:#070707;--osso:#e9e2d6;--cinza:#9a9287;--sangue:#c4200f;--brasa:#ff5a1f;--titulo:'Big Shoulders Display',Impact,'Arial Narrow',sans-serif;--texto:'Barlow Condensed','Arial Narrow',system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--breu);color:var(--osso);font:500 21px/1.35 var(--texto);user-select:none}
+h1{font:900 clamp(72px,25vw,150px)/.94 var(--titulo);text-transform:uppercase;letter-spacing:-.01em;margin:0;text-wrap:balance}
+p,dl,dd{margin:0}
+#cena,#zona,#dor,#sombra,#espelho,#hud{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#sombra{background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,.72) 100%)}
+
+.barra{height:12px;background:rgba(0,0,0,.6);outline:1px solid rgba(233,226,214,.28);outline-offset:2px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--osso);transform-origin:left;transform:scaleX(0)}
+
+.painel{position:fixed;inset:0;z-index:5;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-end;gap:22px;padding:32px max(26px,calc(50vw - 260px)) max(40px,env(safe-area-inset-bottom));background:linear-gradient(rgba(7,7,7,.35),rgba(7,7,7,.95) 75%)}
+.historia{font-size:25px;line-height:1.25;max-width:22em;text-wrap:pretty}
+button{font:600 22px var(--texto);color:var(--osso);background:none;border:0;cursor:pointer}
+.principal{align-self:stretch;min-height:66px;background:var(--sangue);color:#fff;font:800 32px var(--titulo);text-transform:uppercase;letter-spacing:.02em}
+.principal:disabled{background:#3a1a15;color:var(--cinza)}
+button:focus-visible{outline:3px solid var(--osso);outline-offset:3px}
+#estado{font-size:18px;color:var(--cinza);min-height:4em}
+#estado.erro{color:#ff9a80}
+
+#espelho{z-index:3;background:#000}
+#espelho video,#espelho canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#espelho video{filter:grayscale(1) contrast(1.15) brightness(.5)}
+#orientacao{position:absolute;left:24px;right:24px;bottom:15%;text-align:center;text-shadow:0 2px 14px #000}
+#orientacao strong{display:block;font:900 clamp(50px,17vw,110px)/.88 var(--titulo);text-transform:uppercase;text-wrap:balance}
+#orientacao span{display:block;margin-top:14px;font-size:28px;line-height:1.15}
+#firme{position:absolute;left:24px;right:24px;bottom:9%}
+#firme i{background:var(--brasa)}
+
+#hud{z-index:2}
+#inimigo{position:absolute;top:max(18px,env(safe-area-inset-top));left:22px;right:22px}
+#inimigo span{display:block;font:800 34px/1 var(--titulo);text-transform:uppercase;margin-bottom:9px;text-shadow:0 2px 8px #000}
+#inimigo i{background:var(--sangue);transition:transform .12s}
+#vida{position:absolute;left:22px;right:22px;bottom:max(24px,env(safe-area-inset-bottom));height:16px}
+#vida i{transition:transform .2s}
+#vida.baixa i{background:var(--brasa)}
+#palavra{position:absolute;top:13%;left:16px;right:16px;text-align:center;opacity:0;text-shadow:0 3px 22px #000,0 0 3px #000}
+#palavra.vis{opacity:1}
+#palavra.bate strong{animation:bate .16s cubic-bezier(.2,1.4,.4,1)}
+#palavra strong{display:block;font:900 clamp(60px,23vw,150px)/.84 var(--titulo);text-transform:uppercase;text-wrap:balance}
+#palavra span{display:block;font-size:28px;line-height:1.15;margin-top:10px}
+#palavra.perigo strong{color:var(--brasa)}
+@keyframes bate{from{transform:scale(1.35)}}
+
+/* Seta enorme do movimento que salva o jogador. */
+#seta{position:absolute;opacity:0;width:34vw;max-width:210px;aspect-ratio:1;background:var(--osso);clip-path:polygon(50% 100%,100% 45%,72% 45%,72% 0,28% 0,28% 45%,0 45%)}
+#seta[data-para=baixo]{opacity:.92;left:50%;top:57%;translate:-50% 0;animation:desce .5s infinite alternate ease-in-out}
+#seta[data-para=direita]{opacity:.92;right:5%;top:45%;rotate:-90deg;animation:desce .5s infinite alternate ease-in-out}
+#seta[data-para=esquerda]{opacity:.92;left:5%;top:45%;rotate:90deg;animation:desce .5s infinite alternate ease-in-out}
+@keyframes desce{to{transform:translateY(14%)}}
+
+/* Onde o golpe vai cair. */
+#zona{z-index:1;opacity:0;mix-blend-mode:screen}
+#zona[data-golpe=alto]{background:linear-gradient(rgba(214,30,8,.85),rgba(214,30,8,.35) 32%,transparent 52%)}
+#zona[data-golpe=esquerda]{background:linear-gradient(90deg,rgba(214,30,8,.85),rgba(214,30,8,.3) 34%,transparent 54%)}
+#zona[data-golpe=direita]{background:linear-gradient(-90deg,rgba(214,30,8,.85),rgba(214,30,8,.3) 34%,transparent 54%)}
+#dor{z-index:1;opacity:0;background:radial-gradient(ellipse at center,rgba(120,0,0,.25) 20%,rgba(150,8,0,.92))}
+#dor.vis{animation:dor .7s ease-out}
+@keyframes dor{from{opacity:1}}
+
+#escolha{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;gap:18px;padding:max(30px,env(safe-area-inset-top)) 14px max(30px,env(safe-area-inset-bottom));background:rgba(7,7,7,.72)}
+#escolha p{font:800 38px/1 var(--titulo);text-transform:uppercase;text-align:center;text-wrap:balance}
+#opcoes{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#opcoes button{position:relative;overflow:hidden;background:rgba(20,18,16,.85);padding:20px 14px;display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center;font:500 25px/1.15 var(--texto)}
+#opcoes button.mira{background:rgba(60,20,12,.9)}
+#opcoes strong,#opcoes span{position:relative}
+#opcoes strong{font:900 clamp(38px,12vw,72px)/.88 var(--titulo);text-transform:uppercase}
+#opcoes i{position:absolute;inset:0;background:var(--sangue);transform:scaleY(0);transform-origin:bottom}
+
+#fim h1{font-size:clamp(64px,22vw,140px)}
+#fim dl{display:flex;gap:26px;flex-wrap:wrap}
+#fim dd{font:900 64px/.9 var(--titulo);font-variant-numeric:tabular-nums}
+#fim dt{color:var(--cinza);font-size:22px}
+#fim dl div{display:flex;flex-direction:column-reverse}
+#denovo i{background:var(--brasa)}
+#diag{position:fixed;z-index:9;top:90px;left:8px;margin:0;padding:6px;font:13px/1.3 monospace;background:rgba(0,0,0,.7);pointer-events:none}
+
+@media (orientation:landscape){
+  #palavra strong,#orientacao strong{font-size:clamp(50px,20vh,120px)}
+  #palavra{top:20%}
+  h1,#fim h1{font-size:clamp(50px,24vh,130px)}
+  #inicio h1 br{display:none}
+  #seta{width:22vh}
+}
+@media (prefers-reduced-motion:reduce){#seta,#palavra.bate strong{animation:none!important}}
+#inicio{background:linear-gradient(rgba(7,7,7,0) 20%,rgba(7,7,7,.96) 66%),url(capa.jpg) top center/cover no-repeat,var(--breu)}
