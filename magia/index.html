@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1524">
+<title>Duelo de magias</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="cena"></canvas>
+
+<div id="hud" hidden>
+  <div id="topo">
+    <div>
+      <div id="vidas" role="img" aria-label="Vidas"></div>
+      <div id="energia" title="Força do escudo"><i></i></div>
+    </div>
+    <div id="espelho"><video id="video" playsinline muted></video></div>
+  </div>
+  <p id="aviso" role="status"></p>
+  <div id="mensagem" role="status"></div>
+  <ul id="sinais">
+    <li data-sinal="fogo"><b>🖐️</b>Fogo</li>
+    <li data-sinal="raio"><b>✌️</b>Raio</li>
+    <li data-sinal="escudo"><b>✊</b>Escudo</li>
+  </ul>
+  <button id="fundo" type="button">Ver meu quarto</button>
+  <pre id="diag" hidden></pre>
+</div>
+<div id="dor"></div>
+
+<main id="inicio" class="painel">
+  <h1>Duelo de magias</h1>
+  <p>Sua mão é a varinha. Apoie o celular em pé, com a tela virada para você, a uns dois palmos de distância, e coloque o fone.</p>
+  <ul class="feiticos">
+    <li><b>🖐️</b><span><strong>Fogo</strong>Palma aberta. Queima zumbis.</span></li>
+    <li><b>✌️</b><span><strong>Raio</strong>Dois dedos. Desfaz espectros.</span></li>
+    <li><b>✊</b><span><strong>Escudo</strong>Mão fechada. Devolve a magia do bruxo.</span></li>
+  </ul>
+  <button id="comecar" class="principal" type="button">Ligar a câmera</button>
+  <p id="estado" role="status">A imagem da câmera não sai do seu celular.</p>
+</main>
+
+<section id="fim" class="painel" hidden>
+  <h1></h1>
+  <p></p>
+  <button id="denovo" class="principal" type="button">Duelar de novo</button>
+  <button id="treinar" type="button">Voltar ao treino</button>
+</section>
+
+<section id="pausa" class="painel" hidden>
+  <h1>Pausa</h1>
+  <button id="continuar" class="principal" type="button">Continuar</button>
+</section>
+
+<script type="module" src="jogo.js"></script>
+</body>
+</html>
