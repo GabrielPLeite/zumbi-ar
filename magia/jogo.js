@@ -153,7 +153,7 @@ function medirLuz() {
 function lerMao(agora) {
   if (video.currentTime === ultimaImagem || video.readyState < 2) return;
   ultimaImagem = video.currentTime;
-  mao = leitor.ler(video, agora);
+  mao = leitor.ler(video);
   if (mao.pontos) vistaEm = agora;
   const formou = estabilizador.ler(mao.sinal, agora);
   duelo.receberSinal(estabilizador.atual, formou);
@@ -163,7 +163,7 @@ function lerMao(agora) {
 async function ligarCamera() {
   if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('', 'NotSupportedError');
   video.srcObject = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+    video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
   });
   // Se o Android tirar a câmera do jogo (ligação, outro app), pausa em vez de travar.
   video.srcObject.getVideoTracks()[0].addEventListener('ended', pausar);
@@ -202,7 +202,10 @@ function atualizarHud(agora) {
   for (const li of $('#sinais').children) li.classList.toggle('ativo', li.dataset.sinal === estabilizador.atual);
   $('#espelho').classList.toggle('vejo', !!mao.pontos);
   const semMao = agora - vistaEm > 1500;
-  const aviso = !semMao ? '' : escuro ? 'Está escuro. Acenda uma luz na sua frente.' : 'Não vejo sua mão. Mostre-a inteira na câmera.';
+  let aviso = '';
+  if (semMao) aviso = escuro ? 'Está escuro. Acenda uma luz na sua frente.' : 'Não vejo sua mão. Mostre-a inteira na câmera.';
+  // Se a falha persiste, o próprio aviso traz o que preciso saber em um print da tela.
+  if (agora - vistaEm > 8000) aviso += ` (${leitor.motor}, ${video.videoWidth}x${video.videoHeight})`;
   if ($('#aviso').textContent !== aviso) $('#aviso').textContent = aviso;
 }
 
@@ -271,7 +274,7 @@ addEventListener('resize', () => desenho.ajustar());
 if (opcoes.has('diag')) {
   $('#diag').hidden = false;
   setInterval(() => {
-    $('#diag').textContent = `${quadros} quadros/s\n${leituras} leituras/s\n${mao.bruto}\n${estabilizador.atual ?? '-'}`;
+    $('#diag').textContent = `${quadros} quadros/s\n${leituras} leituras/s\n${mao.bruto}\n${leitor.motor}\n${estabilizador.atual ?? '-'}`;
     quadros = leituras = 0;
   }, 1000);
 }
